@@ -3,7 +3,7 @@
 A pixel chibi with a small cafe nook on your desktop. He types while you focus, drinks coffee on
 short breaks and naps with the cat on long ones.
 
-![The widget in its three rooms, and as a mini and a box](docs/preview.png)
+![The widget in its three rooms, and as a mini and a box, with Sukar the cat sitting on it, running and napping](docs/preview.png)
 
 ## Get it
 
