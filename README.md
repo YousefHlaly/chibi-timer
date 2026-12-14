@@ -5,6 +5,12 @@ short breaks and naps with the cat on long ones.
 
 ![The widget in its three rooms, and as a mini and a box](docs/preview.png)
 
+## Get it
+
+Download `ChibiTimer-Setup` from the [latest release](https://github.com/YousefHlaly/chibi-timer/releases/latest)
+and run it (Windows 10 or 11, 64-bit). It isn't code-signed, so Windows may warn about an unknown
+publisher: choose **More info**, then **Run anyway**.
+
 ## What it does
 
 - **Focus**: pomodoro sessions with short and long breaks. Lengths and rounds are in settings.
