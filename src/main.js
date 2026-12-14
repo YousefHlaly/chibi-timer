@@ -243,6 +243,7 @@ function set(key, value) {
 }
 ipcMain.handle("set", (_, key, value) => set(key, value));
 
+const CREDITS = "https://github.com/YousefHlaly/chibi-timer/blob/main/src/ui/sounds/CREDITS.md";
 hear("menu", (_, { running, view, room }) => {
   const pick = (options, now, click) => options.map(([name, label]) => ({ label, type: "radio", checked: now === name, click: () => click(name) }));
   Menu.buildFromTemplate([
@@ -257,6 +258,7 @@ hear("menu", (_, { running, view, room }) => {
     { label: "Room", submenu: pick([["cafe", "Cafe"], ["garden", "Garden"], ["night", "Night"]], room, command) },
     { label: "Change outfit", click: () => command("skin") },
     { type: "separator" },
+    { label: "Sound credits", click: () => openExternal(CREDITS) },
     { label: "Hide to tray", click: hide },
     { label: "Quit", click: () => app.quit() },
   ]).popup({ window: win });

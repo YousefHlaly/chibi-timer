@@ -1,8 +1,9 @@
 // Plays the sound library: any number of loops at once, each at its own
-// volume, under one master. A sound is rendered (off this thread) when it's
-// switched on and let go when it's switched off.
+// volume, under one master. A sound is opened, or made off this thread, when
+// it's switched on and let go when it's switched off.
 
 import { RATE } from "./noise.js";
+import { LEAD, LOOPS } from "./sounds/loops.js";
 
 const FADE = 0.35;
 
@@ -13,6 +14,7 @@ export class Mixer {
   #volume = 0.7;
   #voices = new Map();
   #waiting = new Map();
+  #opening = new Set();
 
   constructor(onChange) {
     this.onChange = onChange;
@@ -44,7 +46,25 @@ export class Mixer {
     });
   }
 
-  loading = (name) => this.#waiting.has(name);
+  /** A recording's file, or a made sound, as a buffer and where its loop lies. */
+  async #load(name) {
+    if (!LOOPS[name]) {
+      const channels = await this.#render(name);
+      const buffer = this.ac.createBuffer(2, channels[0].length, RATE);
+      channels.forEach((c, i) => buffer.copyToChannel(c, i));
+      return { buffer, from: 0, to: buffer.duration };
+    }
+    this.#opening.add(name);
+    try {
+      const file = await fetch(new URL(`./sounds/${name}.ogg`, import.meta.url));
+      const buffer = await this.ac.decodeAudioData(await file.arrayBuffer());
+      return { buffer, from: LEAD, to: LEAD + LOOPS[name] };
+    } finally {
+      this.#opening.delete(name);
+    }
+  }
+
+  loading = (name) => this.#waiting.has(name) || this.#opening.has(name);
   get active() {
     return !this.paused && Object.keys(this.mix).length > 0;
   }
@@ -97,19 +117,17 @@ export class Mixer {
   }
 
   async #play(name) {
-    const channels = await this.#render(name);
+    const { buffer, from, to } = await this.#load(name);
     const vol = this.paused ? 0 : this.mix[name];
     // switched off again while it was being made
     if (vol) {
-      const buffer = this.ac.createBuffer(2, channels[0].length, RATE);
-      channels.forEach((c, i) => buffer.copyToChannel(c, i));
       const src = this.ac.createBufferSource(), gain = this.ac.createGain();
       src.buffer = buffer;
-      src.loop = true;
+      Object.assign(src, { loop: true, loopStart: from, loopEnd: to });
       gain.gain.setValueAtTime(0, this.ac.currentTime);
       gain.gain.linearRampToValueAtTime(vol ** 2, this.ac.currentTime + FADE);
       src.connect(gain).connect(this.out);
-      src.start(0, Math.random() * buffer.duration);
+      src.start(0, from + Math.random() * (to - from));
       this.#voices.set(name, { src, gain });
     }
     this.onChange();

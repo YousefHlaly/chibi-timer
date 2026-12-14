@@ -53,12 +53,15 @@ If `npm start` says Electron is missing, npm skipped its download: run `node nod
 | `src/ui/app.js` | ties the page together |
 | `src/ui/timer.js` | all timekeeping, as pure functions on timestamps |
 | `src/ui/chibi.js`, `room.js` | the two canvases: him, and the nook behind him |
-| `src/ui/noise.js` | synthesises every sound; there are no recordings |
+| `src/ui/sounds/` | the recorded sounds, cut into loops by `tools/build_sounds.py` |
+| `src/ui/noise.js` | makes the purr and the white, pink and brown noise |
 | `src/ui/mixer.js`, `music.js` | playing the noise, and the music |
 | `tools/build_sprites.py` | the chibi's sheets, from `art/` (needs Pillow and ffmpeg) |
 | `tools/build_room.py` | the rooms, plant and ivy (needs Pillow) |
 
 It stays light by having no frame rate: each pose says when it next changes, and nothing is drawn in
-between. Noise is made once and looped, and the YouTube player only exists while it's in use.
+between. Each sound is loaded once and looped, and the YouTube player only exists while it's in use.
+
+Sounds: real recordings shared by their makers, [credited here](src/ui/sounds/CREDITS.md).
 
 Fonts: [Tiny5](src/ui/fonts/OFL-Tiny5.txt) and [Silkscreen](src/ui/fonts/OFL-Silkscreen.txt), both under the SIL Open Font License.
