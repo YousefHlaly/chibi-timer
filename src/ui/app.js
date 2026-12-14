@@ -15,7 +15,15 @@ const $ = (id) => document.getElementById(id);
 const root = document.documentElement;
 const desk = window.desktop;
 
-const setUnit = (u) => (root.style.fontSize = `${u}px`);
+/** how wide the mini chibi's canvas is, in art pixels of the rest */
+let miniHim = 72;
+function setUnit(u) {
+  root.style.fontSize = `${u}px`;
+  // about half size, but always a whole number of screen pixels to one of his
+  const k = Math.max(1, Math.round((u * devicePixelRatio) / 2)) / devicePixelRatio;
+  miniHim = (144 * k) / u;
+  root.style.setProperty("--him", `${miniHim}rem`);
+}
 setUnit(Number(new URLSearchParams(location.search).get("u")) || 2);
 
 const data = load({
@@ -365,7 +373,7 @@ function paint() {
 function measure() {
   const u = parseFloat(root.style.fontSize);
   const full = data.view === "full", box = $(full ? "console" : "mini-time").getBoundingClientRect();
-  const top = full ? 8 * u : data.view === "mini" ? (STAGE_H - 56) * u : box.top - 2 * u;
+  const top = full ? 8 * u : data.view === "mini" ? (STAGE_H - miniHim * 0.78) * u : box.top - 2 * u;
   // the little views leave room for the button beside them
   desk.content({ x: box.left - 3 * u, y: top, width: box.width + (full ? 6 : 22) * u, height: box.bottom + 3 * u - top });
 }
@@ -603,6 +611,9 @@ async function buildSettings() {
   let os = await desk.settings();
   const onDesk = (key) => async (v) => (os = await desk.set(key, v));
   $("settings").replaceChildren(
+    row("Room", choice([["cafe", "Cafe"], ["garden", "Garden"], ["night", "Night"]], () => data.room, setRoom)),
+    row("Outfit", choice([["ink", "Ink"], ["cream", "Cream"]], () => data.skin, setSkin)),
+    row("Size", choice([["small", "Small"], ["normal", "Normal"], ["big", "Big"]], () => os.size, onDesk("size"))),
     row("Focus", stepper("focus", " min", 1, 180, 5)),
     row("Short break", stepper("short", " min", 1, 60, 5)),
     row("Long break", stepper("long", " min", 1, 90, 5)),
@@ -615,17 +626,16 @@ async function buildSettings() {
       play.sfx.on = data.sfx = v;
       keep();
     })),
-    row("Room", choice([["cafe", "Cafe"], ["garden", "Garden"], ["night", "Night"]], () => data.room, (v) => {
-      data.room = v;
-      mood();
-      paint();
-      keep();
-    })),
-    row("Outfit", choice([["ink", "Ink"], ["cream", "Cream"]], () => data.skin, setSkin)),
-    row("Size", choice([["normal", "Normal"], ["big", "Big"]], () => os.size, onDesk("size"))),
     row("Stay on top", choice(ON_OFF, () => os.onTop, onDesk("onTop"))),
     row("Start with Windows", choice(ON_OFF, () => os.autostart, onDesk("autostart")))
   );
+}
+
+function setRoom(name) {
+  data.room = name;
+  mood();
+  paint();
+  keep();
 }
 
 function setSkin(skin) {
@@ -676,6 +686,11 @@ const DO = {
     void buildSettings();
     chibi.react("peace");
   },
+  ...Object.fromEntries(["cafe", "garden", "night"].map((name) => [name, () => {
+    setRoom(name);
+    void buildSettings();
+  }])),
+  settings: () => void buildSettings(),
   wake: tick,
 };
 
@@ -811,7 +826,7 @@ addEventListener("pointercancel", letGo);
 
 addEventListener("contextmenu", (e) => {
   e.preventDefault();
-  if (!e.target.matches("input")) desk.menu({ running: !!timers[timers.mode]?.running, view: data.view });
+  if (!e.target.matches("input")) desk.menu({ running: !!timers[timers.mode]?.running, view: data.view, room: data.room });
 });
 
 // ---------------------------------------------------------------- and go

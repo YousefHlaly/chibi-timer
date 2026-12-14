@@ -27,6 +27,9 @@ coffee goes down as the session does, and the plant grows with every focus sessi
 
 **Him:** click to poke, stroke his hair to pet, drag to carry. Right-click for the menu.
 
+**Looks:** three rooms (cafe, garden, night), two outfits and three sizes, at the top of the settings
+and in the right-click menu.
+
 **Keys**, while the widget is focused: `Space` start/pause, `R` reset (twice for round one),
 `Esc` close the drawer, `Ctrl+V` play a copied link.
 

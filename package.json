@@ -1,7 +1,7 @@
 {
   "name": "chibi-timer",
   "productName": "Chibi Timer",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A pixel chibi that sits on your desktop and keeps time: pomodoro, timer, stopwatch, background noise and lofi.",
   "author": "Yousef Mamdouh",
   "license": "UNLICENSED",

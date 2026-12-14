@@ -10,9 +10,9 @@ import { fileURLToPath, pathToFileURL } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /** The window in art pixels. It never resizes: drawers open inside it. */
 const ART_W = 144;
-const ART_H = 432;
+const ART_H = 464;
 /** screen pixels per art pixel, before Windows' display scaling */
-const SIZES = { normal: 2, big: 3 };
+const SIZES = { small: 1.5, normal: 2, big: 3 };
 const AUDIO = /\.(mp3|m4a|aac|ogg|opus|flac|wav)$/i;
 const YT_EMBEDS = ["https://www.youtube.com/embed/*"];
 /** YouTube's player refuses to start (error 153) unless the app says who it is. */
@@ -45,10 +45,11 @@ const save = () => writeFileSync(file(), JSON.stringify(saved));
 
 // ------------------------------------------------------------ the window
 
-/** Size of one art pixel in CSS px, so that it lands on whole screen pixels. */
+/** Size of one art pixel in CSS px, so that it lands on whole screen pixels (or halves, when small). */
 function unit(display) {
   const want = (SIZES[saved.size] ?? 2) * display.scaleFactor;
-  return Math.max(1, Math.round(want)) / display.scaleFactor;
+  const steps = saved.size === "small" ? 2 : 1;
+  return Math.max(1, Math.round(want * steps) / steps) / display.scaleFactor;
 }
 
 const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
@@ -222,7 +223,7 @@ const loginItem = () => (app.isPackaged ? {} : { path: process.execPath, args: [
 
 const settings = () => ({ size: saved.size, onTop: saved.onTop, autostart: startsWithWindows() });
 ipcMain.handle("settings", settings);
-ipcMain.handle("set", (_, key, value) => {
+function set(key, value) {
   if (key === "size" && SIZES[value]) {
     saved.size = value;
     rescale();
@@ -234,16 +235,21 @@ ipcMain.handle("set", (_, key, value) => {
   }
   save();
   return settings();
-});
+}
+ipcMain.handle("set", (_, key, value) => set(key, value));
 
-ipcMain.on("menu", (_, { running, view }) => {
+ipcMain.on("menu", (_, { running, view, room }) => {
+  const pick = (options, now, click) => options.map(([name, label]) => ({ label, type: "radio", checked: now === name, click: () => click(name) }));
   Menu.buildFromTemplate([
     { label: running ? "Pause" : "Start", click: () => command("toggle") },
     { type: "separator" },
-    ...[["full", "Full"], ["mini", "Mini (chibi and time)"], ["box", "Box (just the time)"]].map(([name, label]) => ({
-      label, type: "radio", checked: view === name, click: () => command(name),
-    })),
+    ...pick([["full", "Full"], ["mini", "Mini (chibi and time)"], ["box", "Box (just the time)"]], view, command),
     { type: "separator" },
+    { label: "Size", submenu: pick([["small", "Small"], ["normal", "Normal"], ["big", "Big"]], saved.size, (size) => {
+      set("size", size);
+      command("settings");
+    }) },
+    { label: "Room", submenu: pick([["cafe", "Cafe"], ["garden", "Garden"], ["night", "Night"]], room, command) },
     { label: "Change outfit", click: () => command("skin") },
     { type: "separator" },
     { label: "Hide to tray", click: hide },
