@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; media-src file: http: https:; frame-src https://www.youtube.com; object-src 'none'; base-uri 'none'" />
+    <title>Chibi Timer</title>
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <div id="stage">
+      <canvas id="room" data-hit aria-hidden="true"></canvas>
+      <canvas id="chibi" aria-label="Chibi: click to poke, drag to move" role="img"></canvas>
+      <p id="say" role="status" hidden></p>
+      <div id="corner" data-hit>
+        <button data-do="hide" title="Hide to tray"><i data-i="cross"></i></button>
+        <button data-do="mini" title="Mini: just me and the time"><i data-i="mini"></i></button>
+        <button data-do="box" title="Box: just the time"><i data-i="box"></i></button>
+      </div>
+    </div>
+
+    <div id="mini" data-hit>
+      <button id="mini-time" data-do="toggle" title="Click to start or pause, drag to move"><i data-i="play"></i><span>25:00</span></button>
+      <button id="mini-grow" data-do="full" title="Full size"><i data-i="grow"></i></button>
+    </div>
+
+    <main id="console" data-hit>
+      <div id="ivy" aria-hidden="true"></div>
+      <nav id="tabs" role="tablist">
+        <button role="tab" data-mode="focus">Focus</button>
+        <button role="tab" data-mode="timer">Timer</button>
+        <button role="tab" data-mode="watch">Stopwatch</button>
+        <button role="tab" data-mode="clock">Clock</button>
+      </nav>
+
+      <section id="lcd">
+        <div id="top">
+          <span id="label"></span>
+          <span id="pips" aria-hidden="true"></span>
+          <span id="chips"></span>
+        </div>
+        <canvas id="digits" width="124" height="22" role="timer"></canvas>
+        <div id="bar" aria-hidden="true"></div>
+      </section>
+
+      <div id="keys">
+        <button data-do="reset" title="Reset (R)"><i data-i="reset"></i></button>
+        <button id="go" data-do="toggle" title="Space"><i data-i="play"></i><span>Start</span></button>
+        <button id="side" data-do="side"><i data-i="skip"></i></button>
+        <span class="gap"></span>
+        <button data-drawer="sounds" title="Background noise"><i data-i="waves"></i></button>
+        <button data-drawer="music" title="Music"><i data-i="note"></i></button>
+        <button data-drawer="settings" title="Settings"><i data-i="gear"></i></button>
+      </div>
+
+      <section id="sounds" class="drawer" hidden>
+        <div id="tiles"></div>
+        <div id="mixes"></div>
+        <label class="slide"><i data-i="volume"></i><input id="noise-volume" type="range" min="0" max="100" aria-label="Noise volume" /><button id="noise-toggle" type="button">Pause</button></label>
+      </section>
+
+      <section id="music" class="drawer" hidden>
+        <div id="tv" hidden></div>
+        <div id="now">
+          <button data-do="prev" title="Previous"><i data-i="prev"></i></button>
+          <button data-do="music" title="Play or pause"><i data-i="play"></i></button>
+          <button data-do="next" title="Next"><i data-i="skip"></i></button>
+          <label class="slide"><i data-i="volume"></i><input id="music-volume" type="range" min="0" max="100" aria-label="Music volume" /></label>
+        </div>
+        <ul id="list"></ul>
+        <form id="add">
+          <input id="link" placeholder="Paste a link" aria-label="Link to add" autocomplete="off" spellcheck="false" />
+          <button title="Add link"><i data-i="plus"></i></button>
+          <button type="button" data-do="files" title="Add music files"><i data-i="folder"></i></button>
+        </form>
+      </section>
+
+      <section id="settings" class="drawer" hidden></section>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,43 @@
+{
+  "name": "chibi-timer",
+  "productName": "Chibi Timer",
+  "version": "1.0.0",
+  "description": "A pixel chibi that sits on your desktop and keeps time: pomodoro, timer, stopwatch, background noise and lofi.",
+  "author": "Yousef Mamdouh",
+  "license": "UNLICENSED",
+  "private": true,
+  "type": "module",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test \"test/*.test.js\"",
+    "sprites": "python tools/build_sprites.py",
+    "dist": "electron-builder --win"
+  },
+  "build": {
+    "appId": "chibi.timer.widget",
+    "files": [
+      "src/**/*",
+      "package.json"
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "win": {
+      "target": [
+        "nsis"
+      ],
+      "icon": "build/icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "artifactName": "ChibiTimer-Setup-${version}.${ext}"
+    }
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0"
+  }
+}
