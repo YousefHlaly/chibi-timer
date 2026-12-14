@@ -76,6 +76,7 @@ function settle() {
 }
 
 function rescale() {
+  if (gone()) return;
   const next = unit(screen.getDisplayMatching(win.getBounds()));
   if (next !== u) {
     u = next;
@@ -94,7 +95,7 @@ function hide() {
   win.webContents.send("visible", false);
 }
 
-const command = (name) => win.webContents.send("command", name);
+const command = (name) => gone() || win.webContents.send("command", name);
 const toggleShown = () => (win.isVisible() ? hide() : show());
 
 function start() {
@@ -157,7 +158,7 @@ function start() {
 
 let quitting = false;
 app.on("before-quit", () => (quitting = true));
-app.on("second-instance", () => win && show());
+app.on("second-instance", () => gone() || show());
 
 /** In case he's ended up somewhere unreachable. */
 function bringBack() {
@@ -186,20 +187,24 @@ function openExternal(url) {
 
 // ------------------------------------------------------------ for the page
 
-ipcMain.on("through", (_, on) => win.setIgnoreMouseEvents(on, { forward: true }));
+/** The page's last messages can arrive once its window is gone, as the app quits. */
+const gone = () => !win || win.isDestroyed();
+const hear = (name, fn) => ipcMain.on(name, (...args) => gone() || fn(...args));
+
+hear("through", (_, on) => win.setIgnoreMouseEvents(on, { forward: true }));
 
 let grip = null;
-ipcMain.on("drag-start", () => {
+hear("drag-start", () => {
   const c = screen.getCursorScreenPoint();
   const [x, y] = win.getPosition();
   grip = { x: c.x - x, y: c.y - y };
 });
-ipcMain.on("drag", () => {
+hear("drag", () => {
   if (!grip) return;
   const c = screen.getCursorScreenPoint();
   place(c.x - grip.x, c.y - grip.y);
 });
-ipcMain.on("drag-end", () => {
+hear("drag-end", () => {
   if (!grip) return;
   grip = null;
   [saved.x, saved.y] = win.getPosition();
@@ -209,14 +214,14 @@ ipcMain.on("drag-end", () => {
   save();
 });
 
-ipcMain.on("content", (_, rect) => {
+hear("content", (_, rect) => {
   content = rect;
   if (!grip) settle();
 });
 
-ipcMain.on("status", (_, text) => tray?.setToolTip(text));
-ipcMain.on("hide", hide);
-ipcMain.on("open", (_, url) => openExternal(url));
+hear("status", (_, text) => tray?.setToolTip(text));
+hear("hide", hide);
+hear("open", (_, url) => openExternal(url));
 
 const startsWithWindows = () => app.getLoginItemSettings(loginItem()).openAtLogin;
 const loginItem = () => (app.isPackaged ? {} : { path: process.execPath, args: [app.getAppPath()] });
@@ -238,7 +243,7 @@ function set(key, value) {
 }
 ipcMain.handle("set", (_, key, value) => set(key, value));
 
-ipcMain.on("menu", (_, { running, view, room }) => {
+hear("menu", (_, { running, view, room }) => {
   const pick = (options, now, click) => options.map(([name, label]) => ({ label, type: "radio", checked: now === name, click: () => click(name) }));
   Menu.buildFromTemplate([
     { label: running ? "Pause" : "Start", click: () => command("toggle") },
