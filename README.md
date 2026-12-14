@@ -16,8 +16,8 @@ publisher: choose **More info**, then **Run anyway**.
 - **Focus**: pomodoro sessions with short and long breaks. Lengths and rounds are in settings.
 - **Timer**: pick a preset, scroll over the numbers, or type a time (`1` `3` `0` is 1:30).
 - **Stopwatch** with laps, and a **clock**. They all keep running side by side.
-- **Sukar the cat**: strolls along the bottom of your screen and hops on the widget. Stroke her, click her,
-  pick her up, or right-click for a fish. She naps while you focus, and can be put away.
+- **Sukar the cat**: strolls along the bottom of your screen, jumps up on your open windows and rides them.
+  Stroke her, click her, put her on a window yourself, or right-click for a fish. She naps while you focus, and can be put away.
 - **Background noise**: rain, storm, wind, ocean, stream, fire, crickets, train, cat purr, and
   white, pink and brown noise. Mix any of them: click one to choose it and set its own volume,
   and use *All* for the lot.
@@ -57,6 +57,8 @@ If `npm start` says Electron is missing, npm skipped its download: run `node nod
 | `src/ui/chibi.js`, `room.js` | the two canvases: him, and the nook behind him |
 | `src/ui/sounds/` | the recorded sounds, cut into loops by `tools/build_sounds.py` |
 | `src/ui/noise.js` | makes the white, pink and brown noise |
+| `src/ui/cat.js`, `cat-poses.js`, `cat-voice.js` | Sukar: what she does, how she looks, what she sounds like |
+| `src/cat-window.js`, `windows.js` | her little window, and where the other windows are |
 | `src/ui/mixer.js`, `music.js` | playing the noise, and the music |
 | `tools/build_sprites.py` | the chibi's sheets, from `art/` (needs Pillow and ffmpeg) |
 | `tools/build_room.py` | the rooms, plant and ivy (needs Pillow) |

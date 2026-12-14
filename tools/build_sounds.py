@@ -25,7 +25,7 @@ LIGHT_RAIN = COMMONS + "b/b6/Light_Rain_Distant_Thunder_July_5th_2016.wav"
 THUNDER = COMMONS + "b/b1/Thunderstorm_after_hot_summer_day_17_minutes_02_of_04.ogg"
 
 
-PURR = COMMONS + "6/69/Purring_cat_bertie.ogg"
+PURRS = ["https://opengameart.org/sites/default/files/" + name for name in ("cat_purractive_loop.wav", "cat_purrsleepy_loop.wav")]
 
 
 def load(url):
@@ -118,12 +118,12 @@ def train():
 
 
 def purr():
-    # the recording's short: go through it twice, from two places, so it's slower to repeat
-    x, f = load(PURR), int(0.5 * RATE)
-    parts = [x[int(a * RATE):int(b * RATE)] for a, b in ((0.35, 8.4), (2.9, 8.4))]
+    # the same cat wide awake, then nearly asleep, as one longer loop
+    parts, f = [load(url) for url in PURRS], int(0.35 * RATE)
+    parts = [p / rms(p) for p in parts]
     t = np.linspace(0, np.pi / 2, f)[:, None]
     joined = np.concatenate([parts[0][:-f], parts[0][-f:] * np.cos(t) + parts[1][:f] * np.sin(t), parts[1][f:]])
-    return curve(cut(joined, 0, len(joined) / RATE - 0.5, 0.5), lambda f: high(22)(f) * low(2200)(f))
+    return curve(cut(joined, 0, len(joined) / RATE - 0.35, 0.35), lambda f: high(30)(f) * low(1800)(f))
 
 
 # name: how to make it, and how loud (LUFS). The weather sits lower than the rest.

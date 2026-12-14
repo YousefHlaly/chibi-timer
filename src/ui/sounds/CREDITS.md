@@ -13,7 +13,7 @@ loop, filtered and levelled by `tools/build_sounds.py`.
 | Fire | [Fireplace](https://soundbible.com/1543-Fireplace.html) | ezwa | Public domain |
 | Night | [Crickets Chirping At Night](https://soundbible.com/2083-Crickets-Chirping-At-Night.html) | Lisa Redfern | Public domain |
 | Train | [Freesound 259988](https://freesound.org/people/SDLx/sounds/259988/) | SDLx | [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/) |
-| Purr | [Purring cat, Bertie](https://commons.wikimedia.org/wiki/File:Purring_cat_bertie.ogg) | jim_mowatt | Public domain |
+| Purr | [Cat Purr & Meow](https://opengameart.org/content/cat-purr-meow), the two purrs | Kerzoven | CC0 |
 
 Wind, ocean, stream, fire, night and train come by way of
 [Blanket](https://github.com/rafaelmardojai/blanket), some of them edited by Porrumentzio.

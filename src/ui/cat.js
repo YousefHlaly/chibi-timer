@@ -1,6 +1,6 @@
 // Sukar, the portfolio's pixel cat, loose on the desktop. Her poses are
 // cat-poses.js; this is what she does: she strolls along the bottom of the
-// screen, jumps up on the widget, naps a lot, and can be stroked, poked, fed,
+// screen, jumps up on your windows and the widget, naps a lot, and can be stroked, poked, fed,
 // and picked up. The behaviour follows the portfolio's, which is ported from
 // "K the pixel cat" by Theodore Samuel M. Navarro (MIT: pixel-cat.LICENSE.txt).
 //
@@ -20,12 +20,14 @@ const WALK_V = 12, RUN_V = 56; // art px a second
 const GRAV = 650;
 const STALK_MS = 800;
 const BEAT_MS = 700;
-const MAX_JUMP = 480;
+const MAX_JUMP = 520;
+const MAX_GAP = 110; // how far across she'll leap from one window to another
+const HANDY = 40; // put down this close under a window's top, she's on it
 const INSET = 17; // how far she sticks out either side of her head
 
 /** ms between looks, by what she's doing */
 const PACE = {
-  leaping: 16, falling: 16, running: 16, jumping: 16, pouncing: 33, dragging: 33, walking: 25, landing: 33, dancing: 33,
+  leaping: 16, falling: 16, running: 16, jumping: 16, pouncing: 33, dragging: 33, walking: 40, landing: 33, dancing: 33,
   excited: 33, angry: 33, rolling: 40, stretching: 50, eating: 60, sleeping: 350,
 };
 /** what she'll drop to react to something */
@@ -55,7 +57,7 @@ class Cat {
   x = 0; // her head, screen px
   y = 0; // her feet above the floor, art px
   facing = -1;
-  up = false; // she's on the widget
+  up = null; // the window she's on, by id ("me" is the widget)
   state = "idle";
   since = 0;
   mood = { focus: false, music: false };
@@ -78,7 +80,7 @@ class Cat {
   #through = true;
   #at = "";
 
-  /** `world`: `{ u, left, right, top, floor, ledge }`, all on-screen px */
+  /** `world`: `{ u, left, right, top, floor, ledges }`, all on-screen px; see windows.js for a ledge */
   constructor(canvas, world) {
     canvas.width = CW;
     canvas.height = CH;
@@ -112,16 +114,26 @@ class Cat {
     const m = INSET * this.#u;
     return [this.world.left + m, this.world.right - m];
   }
+  /** The bit of that window's top nearest `x`: something in front may split it. */
+  #ledge(id, x = this.x) {
+    const off = (l) => Math.max(0, l.left - x, x - l.right);
+    return this.world.ledges.filter((l) => l.id === id).sort((a, b) => off(a) - off(b))[0] ?? null;
+  }
+  /** Has she got something under her there? */
+  #over = (l) => this.x > l.left + 5 * this.#u && this.x < l.right - 5 * this.#u;
   /** How far she can walk each way from where she is. */
   #range() {
-    const [lo, hi] = this.#sides(), l = this.world.ledge;
-    if (!this.up || !l) return [lo, hi];
+    const [lo, hi] = this.#sides(), l = this.up && this.#ledge(this.up);
+    if (!l) return [lo, hi];
     const a = Math.max(lo, l.left + 14 * this.#u), b = Math.min(hi, l.right - 14 * this.#u);
     return a <= b ? [a, b] : [(a + b) / 2, (a + b) / 2];
   }
 
   set(state) {
     if (state !== "walking" && state !== "running") this.#speed = 0;
+    if (state === "sleeping" && !this.mood.focus) voice.yawn();
+    else if (state === "happy") voice.hum();
+    else if (state === "surprised" && this.state === "sleeping") voice.mrrp();
     this.state = state;
     this.since = performance.now();
     this.rolled = false;
@@ -154,6 +166,7 @@ class Cat {
     else this.#runOff();
   }
   #runOff() {
+    voice.bye();
     const { left, right } = this.world, out = 40 * this.#u;
     this.target = this.x < (left + right) / 2 ? left - out : right + out;
     this.facing = this.target > this.x ? 1 : -1;
@@ -182,19 +195,28 @@ class Cat {
     this.set((run ?? (far > 160 && !this.mood.focus)) ? "running" : "walking");
   }
 
-  /** Up onto the widget, if it's there and not too high. */
-  climb() {
-    const l = this.world.ledge;
-    if (this.up || !l || this.still.matches) return false;
-    const ty = this.#height(l.top);
-    if (ty < 12 || ty > MAX_JUMP || l.top - this.world.top < 40 * this.#u || l.right - l.left < 30 * this.#u) return false;
-    const a = l.left + 14 * this.#u, b = l.right - 14 * this.#u;
-    const tx = clamp(a < b ? rand(a, b) : (l.left + l.right) / 2, ...this.#sides());
-    this.plan = { tx, off: tx - l.left, up: true };
-    const reach = 50 * this.#u, dx = tx - this.x;
-    if (Math.abs(dx) > reach) this.goTo(tx - Math.sign(dx) * reach * 0.6, null, "jump");
+  /** Up onto one of the windows, or across to another. */
+  async climb() {
+    this.around(await desk.world());
+    if (!this.#free) return;
+    const u = this.#u, [lo, hi] = this.#range(), [left, right] = this.#sides();
+    const spots = this.world.ledges.flatMap((l) => {
+      const ty = this.#height(l.top), a = Math.max(left, l.left + 14 * u), b = Math.min(right, l.right - 14 * u);
+      if (l.id === this.up || l.low || a > b || ty < 12 || ty - this.y > MAX_JUMP) return [];
+      if (this.up && Math.max(a - hi, lo - b) > MAX_GAP * u) return [];
+      // not a march to the far end: somewhere on the near side of it
+      const near = clamp(this.x, a, b), tx = clamp(near + rand(-120, 120) * u, a, b);
+      return [{ id: l.id, tx, off: tx - l.from }];
+    });
+    if (!spots.length || this.still.matches) return this.set("lookaround");
+    this.jumpTo(spots[Math.floor(Math.random() * spots.length)]);
+  }
+  /** `plan`: `{ id, tx, off }`: which window, where, and how far along it that is */
+  jumpTo(plan) {
+    const reach = 50 * this.#u, dx = plan.tx - this.x;
+    this.plan = plan;
+    if (Math.abs(dx) > reach) this.goTo(plan.tx - Math.sign(dx) * reach * 0.6, null, "jump");
     else this.#crouch();
-    return true;
   }
   #climbDown() {
     const [lo, hi] = this.#range(), dir = Math.random() < 0.5 ? -1 : 1;
@@ -202,27 +224,31 @@ class Cat {
     this.goTo(dir < 0 ? lo : hi, false, "jump");
   }
   #crouch() {
-    const p = this.plan, l = this.world.ledge;
+    const p = this.plan;
     if (!p) return this.set("idle");
-    if (p.up) {
-      if (!l) {
-        this.plan = null;
-        return this.set("curious");
-      }
-      p.tx = l.left + p.off; // one last look at where it is
+    if (p.id && !this.#aim(p)) {
+      this.plan = null; // it's been closed, or covered up
+      return this.set("curious");
     }
     this.facing = p.tx >= this.x ? 1 : -1;
     this.#jump = { h: 14, vx: 0 };
     this.set("jumping");
   }
+  /** Where that window is by now. */
+  #aim(p) {
+    const l = this.#ledge(p.id, p.tx);
+    if (l) p.tx = clamp(l.from + p.off, Math.min(l.left + 10 * this.#u, l.right), Math.max(l.left, l.right - 10 * this.#u));
+    return l;
+  }
   #launch() {
-    const p = this.plan, l = this.world.ledge;
+    const p = this.plan, l = p.id && this.#aim(p);
     this.plan = null;
-    const ty = p.up && l ? this.#height(l.top) : 0, apex = Math.max(this.y, ty) + 8;
+    const ty = l ? this.#height(l.top) : 0, apex = Math.max(this.y, ty) + 8;
     this.#vy = this.#vy0 = Math.sqrt(2 * GRAV * (apex - this.y));
     this.#vx = (p.tx - this.x) / this.#u / (this.#vy / GRAV + Math.sqrt((2 * (apex - ty)) / GRAV));
-    this.aimed = !!p.up;
-    this.up = false;
+    this.aimed = p.id ?? null;
+    this.left = this.up;
+    this.up = null;
     this.set("leaping");
   }
   #hop(h, vx) {
@@ -231,34 +257,41 @@ class Cat {
     this.set("jumping");
   }
   #drop(startled = false) {
-    this.up = this.aimed = false;
-    this.plan = this.after = null;
+    this.up = this.aimed = this.left = this.plan = this.after = null;
     this.#vx = this.#vy = 0;
     if (startled) {
       this.#next = ["surprised"];
+      voice.mrrp();
     }
     this.set("falling");
+    // what's below her now?
+    void desk.world().then((world) => this.around(world));
   }
 
   #fly(dt) {
-    const was = this.y, l = this.world.ledge;
+    const was = this.y;
     this.y += this.#vy * dt - (GRAV * dt * dt) / 2;
     this.#vy -= GRAV * dt;
     this.x = clamp(this.x + this.#vx * this.#u * dt, ...this.#sides());
     if (this.#vy > 0) return;
-    const top = l ? this.#height(l.top) : -1;
-    const over = l && !this.leaving && this.x > l.left + 5 * this.#u && this.x < l.right - 5 * this.#u;
-    if (over && top > 0 && was >= top - 1 && this.y <= top) this.#land(top, true);
-    else if (this.y <= 0) {
-      // the widget wasn't where she thought
+    // the first thing she comes down on, other than what she jumped off
+    const under = this.leaving ? [] : this.world.ledges.filter((l) => {
+      const top = this.#height(l.top);
+      return l.id !== this.left && top > 0 && was >= top - 1 && this.y <= top && this.#over(l);
+    });
+    if (under.length) {
+      const l = under.reduce((a, b) => (b.top < a.top ? b : a));
+      this.#land(this.#height(l.top), l.id);
+    } else if (this.y <= 0) {
+      // the window wasn't where she thought
       if (this.aimed) this.#next = ["surprised", "angry"];
-      this.#land(0, false);
+      this.#land(0, null);
     }
   }
   #land(y, up) {
     this.y = y;
     this.up = up;
-    this.aimed = false;
+    this.aimed = this.left = null;
     this.#vx = this.#vy = 0;
     this.set("landing");
   }
@@ -275,6 +308,7 @@ class Cat {
     else if (g === "trot" && s < 15) this.#gait = "walk";
     else if (g === "gallop" && s < 38) this.#gait = "trot";
     const next = (this.#phase + (s * dt) / STRIDE[this.#gait]) % 1;
+    if (next < this.#phase && s > 1 && !this.mood.focus) voice.paw();
     this.#phase = next;
 
     const step = s * this.#u * dt;
@@ -288,12 +322,13 @@ class Cat {
     if (after === "gone") return desk.gone();
     if (after === "jump") return this.#crouch();
     this.#settle();
+    if (after === "hello") voice.meow();
     this.set(after === "hello" ? "waving" : "idle");
   }
 
-  /** The floor, the sides or the widget changed. */
+  /** The floor, the sides or a window changed. */
   around(world) {
-    const old = this.world, l = world.ledge;
+    const old = this.world, was = this.up && this.#ledge(this.up);
     this.world = world;
     if (this.state === "dragging") return;
     if (!this.up) {
@@ -301,24 +336,26 @@ class Cat {
         this.x = clamp(this.x, ...this.#sides());
       return;
     }
-    if (!l || l.top - world.top < 30 * world.u) return this.#drop(true);
-    const top = this.#height(l.top);
-    if (old.ledge && Math.abs(old.ledge.right - old.ledge.left - (l.right - l.left)) < 2) {
+    const any = world.ledges.find((l) => l.id === this.up);
+    const moved = any && was && Math.abs(any.to - any.from - (was.to - was.from)) < 2;
+    if (moved) {
       // carried along
-      const by = l.left - old.ledge.left;
-      this.x += by;
-      this.target += by;
-      this.y = top;
-      const now = performance.now();
-      if (CALM.has(this.state) && now > this.nextCheer) {
-        this.nextCheer = now + 4000;
-        this.set("excited");
-      }
-      return;
+      this.x += any.from - was.from;
+      this.target += any.from - was.from;
     }
-    const on = this.x > l.left + 5 * world.u && this.x < l.right - 5 * world.u;
-    if (!on || top < this.y - 6) this.#drop();
-    else this.y = top;
+    const l = this.#ledge(this.up);
+    // closed, shrunk to the taskbar, or something's come in front of it
+    if (!l || !this.#over(l)) return this.#drop(true);
+    const top = this.#height(l.top);
+    if (!moved && (top < this.y - 6 || top > this.y + 60)) return this.#drop(true);
+    const ride = moved && (any.from !== was.from || Math.abs(top - this.y) > 0.5);
+    this.y = top;
+    const now = performance.now();
+    if (ride && CALM.has(this.state) && now > this.nextCheer) {
+      this.nextCheer = now + 6000;
+      voice.mrrp();
+      this.set("excited");
+    }
   }
 
   // ---------------------------------------------------------- what she feels like
@@ -334,7 +371,7 @@ class Cat {
     const ideas = [
       [roam ? 0.3 : 0, stroll],
       [play && !this.up ? 0.05 : 0, () => this.goTo(this.x < (lo + hi) / 2 ? hi : lo, true)],
-      [roam && !this.up ? (focus ? 0.08 : 0.18) : 0, () => this.climb() || this.set("lookaround")],
+      [roam ? (focus ? 0.06 : this.up ? 0.1 : 0.22) : 0, () => void this.climb()],
       [roam && this.up ? 0.12 : 0, () => this.#climbDown()],
       [play && !this.up ? 0.05 : 0, () => this.set("pouncing")],
       [play && !this.up ? 0.1 : 0, () => this.come()],
@@ -382,7 +419,7 @@ class Cat {
       this.#rested();
       if (this.state === "sleeping") this.set("idle");
       if (this.up) {
-        // down off the widget first, on the side that's nearer
+        // down off the window first, on the side that's nearer
         this.plan = { tx: clamp(x, ...this.#sides()) };
         return this.goTo(x, true, "jump");
       }
@@ -395,6 +432,7 @@ class Cat {
     this.#rested();
     this.fish = { at: 0, bites: 0 };
     if (this.state === "sleeping") return this.set("surprised");
+    voice.mrrp();
   }
   #dinner(now, e) {
     const f = this.fish;
@@ -402,6 +440,7 @@ class Cat {
       const n = Math.min(BITES, Math.floor((e + BITE_MS / 2) / BITE_MS));
       if (n > f.bites) {
         f.bites = n;
+        voice.chomp();
       }
     } else if (f.at) {
       if (now - f.at > FISH_FALL_MS + 250) this.set("eating");
@@ -439,7 +478,7 @@ class Cat {
       this.#hop(14, 18);
     } else {
       this.set("happy");
-      voice.purr(1.4);
+      if (Math.random() < 0.35) voice.meow();
     }
   }
   /** A session's done. */
@@ -458,6 +497,8 @@ class Cat {
     this.last = now;
     this.#update(now, dt);
     this.#draw(now);
+    const watch = this.plan?.id ?? this.aimed ?? this.up ?? null;
+    if (watch !== this.watching) desk.watch((this.watching = watch));
     clearTimeout(this.timer);
     this.timer = setTimeout(this.stir, PACE[this.state] ?? 110);
   };
@@ -634,8 +675,9 @@ class Cat {
         if (Math.hypot(e.screenX - d.sx, e.screenY - d.sy) < 5) return;
         this.#next = [];
         this.plan = this.after = this.fish = null;
-        this.up = false;
+        this.up = null;
         this.#rested();
+        voice.mrrp();
         look.add("held");
         // from where she is by now: she may have been walking
         Object.assign(d, { sx: e.screenX, sy: e.screenY, x: this.x, y: this.y, moved: true });
@@ -657,7 +699,13 @@ class Cat {
         this.x = clamp(this.x, ...this.#sides());
         this.y = Math.max(0, (world.floor - feet) / world.u);
         this.played = performance.now();
-        this.#drop();
+        // on a window, or held against the top of one: that's where you want her
+        const under = world.ledges.filter((l) => this.#over(l) && feet > l.top - 3 * world.u && feet < l.top + HANDY * world.u);
+        const l = under.sort((a, b) => Math.abs(feet - a.top) - Math.abs(feet - b.top))[0];
+        if (l) {
+          this.#next = ["happy"];
+          this.#land(this.#height(l.top), l.id);
+        } else this.#drop();
       } else this.tap();
       this.held = null;
       this.stir();
@@ -692,7 +740,7 @@ const TELL = {
   nap: () => cat.nap(),
   wake: () => cat.tap(),
   cheer: () => cat.cheer(),
-  speak: () => voice.purr(2),
+  speak: () => voice.meow(),
 };
 desk.onWorld((world) => {
   cat.around(world);
