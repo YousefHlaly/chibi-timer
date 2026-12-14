@@ -16,6 +16,8 @@ publisher: choose **More info**, then **Run anyway**.
 - **Focus**: pomodoro sessions with short and long breaks. Lengths and rounds are in settings.
 - **Timer**: pick a preset, scroll over the numbers, or type a time (`1` `3` `0` is 1:30).
 - **Stopwatch** with laps, and a **clock**. They all keep running side by side.
+- **Sukar the cat**: strolls along the bottom of your screen and hops on the widget. Stroke her, click her,
+  pick her up, or right-click for a fish. She naps while you focus, and can be put away.
 - **Background noise**: rain, storm, wind, ocean, stream, fire, crickets, train, cat purr, and
   white, pink and brown noise. Mix any of them: click one to choose it and set its own volume,
   and use *All* for the lot.
@@ -54,7 +56,7 @@ If `npm start` says Electron is missing, npm skipped its download: run `node nod
 | `src/ui/timer.js` | all timekeeping, as pure functions on timestamps |
 | `src/ui/chibi.js`, `room.js` | the two canvases: him, and the nook behind him |
 | `src/ui/sounds/` | the recorded sounds, cut into loops by `tools/build_sounds.py` |
-| `src/ui/noise.js` | makes the purr and the white, pink and brown noise |
+| `src/ui/noise.js` | makes the white, pink and brown noise |
 | `src/ui/mixer.js`, `music.js` | playing the noise, and the music |
 | `tools/build_sprites.py` | the chibi's sheets, from `art/` (needs Pillow and ffmpeg) |
 | `tools/build_room.py` | the rooms, plant and ivy (needs Pillow) |
@@ -63,5 +65,7 @@ It stays light by having no frame rate: each pose says when it next changes, and
 between. Each sound is loaded once and looped, and the YouTube player only exists while it's in use.
 
 Sounds: real recordings shared by their makers, [credited here](src/ui/sounds/CREDITS.md).
+
+Sukar the cat follows [K the pixel cat](https://github.com/Tways-study/k-the-pixel-cat) by Theodore Samuel M. Navarro ([MIT](src/ui/pixel-cat.LICENSE.txt)).
 
 Fonts: [Tiny5](src/ui/fonts/OFL-Tiny5.txt) and [Silkscreen](src/ui/fonts/OFL-Silkscreen.txt), both under the SIL Open Font License.

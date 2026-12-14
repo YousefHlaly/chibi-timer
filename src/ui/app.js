@@ -27,7 +27,7 @@ function setUnit(u) {
 setUnit(Number(new URLSearchParams(location.search).get("u")) || 2);
 
 const data = load({
-  cfg: T.DEFAULTS, timers: null, skin: "ink", room: "cafe", view: "full", sfxVolume: 0.5, drawer: null,
+  cfg: T.DEFAULTS, timers: null, skin: "ink", room: "cafe", view: "full", sfxVolume: 0.5, catVolume: 0.5, drawer: null,
   mix: {}, noiseVolume: 0.7, tracks: STATIONS, musicVolume: 0.6, stats: null, met: false,
 });
 data.cfg = { ...T.DEFAULTS, ...data.cfg };
@@ -51,8 +51,12 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 function mood() {
   const f = timers.focus;
   const on = (name) => mixer.active && name in mixer.mix;
-  room.update({ theme: data.room, rain: on("rain") || on("storm"), storm: on("storm"), flame: on("fire"), flies: on("night"), grown: today().sessions });
+  room.update({
+    theme: data.room, rain: on("rain") || on("storm"), storm: on("storm"), flame: on("fire"), night: on("night"),
+    wind: on("wind"), sea: on("ocean"), brook: on("stream"), train: on("train"), cat: on("purr"), grown: today().sessions,
+  });
   chibi.notes = music.playing;
+  tellCat();
   if (focusing()) chibi.base = "work";
   else if (f.running) chibi.base = f.phase === "long" ? "sleep-cat" : "sip";
   else if (timers.timer.running || timers.watch.running) chibi.base = "work";
@@ -64,6 +68,19 @@ function mood() {
     if (idle < NAP_AFTER) napTimer = setTimeout(mood, NAP_AFTER - idle + 50);
   }
   chibi.wake();
+}
+
+/** The cat keeps quiet while he's focusing, and likes his music. */
+const tellCat = () => desk.catMood({ focus: focusing(), music: music.playing, volume: data.catVolume });
+
+/** The one asleep on the sill: a click lets her out onto the desktop. */
+async function sillCat() {
+  room.pet();
+  play.aww();
+  if ((await desk.settings()).cat) return;
+  say("Sukar wants to play!", { ms: 1800 });
+  await desk.set("cat", true);
+  void buildSettings();
 }
 
 function touched() {
@@ -182,6 +199,7 @@ function notify(title, body) {
 }
 
 function finished(e) {
+  desk.catTell("cheer");
   if (e.kind === "timer") {
     rung = true;
     chibi.react("cheer", 6000);
@@ -629,12 +647,15 @@ function choice(options, now, fn) {
   return el;
 }
 
-/** The volume of his own noises; letting go plays one, so you can hear it. */
-function effects() {
+/** A volume in the settings; `heard` runs on letting go, to play something at it. */
+function volume(key, title, fn, heard) {
   const el = Object.assign(document.createElement("input"), { type: "range", min: 0, max: 100 });
-  el.setAttribute("aria-label", "Volume of clicks and the alarm");
-  slider(el, data.sfxVolume, (v) => play.setVolume((data.sfxVolume = v)));
-  el.addEventListener("change", play.go);
+  el.setAttribute("aria-label", title);
+  slider(el, data[key], (v) => {
+    data[key] = v;
+    fn();
+  });
+  el.addEventListener("change", heard);
   return el;
 }
 
@@ -655,7 +676,9 @@ async function buildSettings() {
       data.cfg = { ...data.cfg, auto: v };
       keep();
     })),
-    row("Clicks and alarm", effects()),
+    row("Clicks and alarm", volume("sfxVolume", "Volume of clicks and the alarm", () => play.setVolume(data.sfxVolume), play.go)),
+    row("Sukar the cat", choice([[true, "Out"], [false, "Away"]], () => os.cat, onDesk("cat"))),
+    row("Cat sounds", volume("catVolume", "Volume of the cat", tellCat, () => desk.catTell("speak"))),
     row("Stay on top", choice(ON_OFF, () => os.onTop, onDesk("onTop"))),
     row("Start with Windows", choice(ON_OFF, () => os.autostart, onDesk("autostart")))
   );
@@ -774,6 +797,7 @@ function onStage(e) {
   return [Math.floor(((e.clientX - r.left) / r.width) * STAGE_W), Math.floor(((e.clientY - r.top) / r.height) * STAGE_H)];
 }
 const overChibi = (e) => chibi.hit(...onStage(e));
+const onSill = (e) => e.target.id === "room" && room.onCat(...onStage(e));
 
 function setThrough(on) {
   if (on !== through) desk.through((through = on));
@@ -788,6 +812,7 @@ addEventListener("mousemove", (e) => {
   $("stage").style.pointerEvents = him ? "auto" : "none";
   setThrough(!ui && !him);
   chibi.hurried = him;
+  $("room").style.cursor = !him && onSill(e) ? "pointer" : "";
   if (ui || him) {
     document.body.classList.add("near");
     clearTimeout(CALM.near);
@@ -825,6 +850,7 @@ addEventListener("pointerdown", (e) => {
   if (!him && !body) return;
   press = { him, x: e.screenX, y: e.screenY, carried: false };
   e.target.setPointerCapture(e.pointerId);
+  press.cat = !him && onSill(e);
   desk.dragStart();
 });
 addEventListener("pointermove", (e) => {
@@ -842,7 +868,7 @@ addEventListener("pointermove", (e) => {
 });
 function letGo() {
   if (!press) return;
-  const { him, carried } = press;
+  const { him, cat, carried } = press;
   press = null;
   desk.dragEnd();
   if (carried) {
@@ -850,6 +876,7 @@ function letGo() {
     chibi.hold(false);
     play.land();
   } else if (him) poke();
+  else if (cat) void sillCat();
 }
 addEventListener("pointerup", letGo);
 addEventListener("pointercancel", letGo);

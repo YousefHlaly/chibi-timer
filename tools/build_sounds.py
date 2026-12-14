@@ -25,6 +25,9 @@ LIGHT_RAIN = COMMONS + "b/b6/Light_Rain_Distant_Thunder_July_5th_2016.wav"
 THUNDER = COMMONS + "b/b1/Thunderstorm_after_hot_summer_day_17_minutes_02_of_04.ogg"
 
 
+PURR = COMMONS + "6/69/Purring_cat_bertie.ogg"
+
+
 def load(url):
     CACHE.mkdir(parents=True, exist_ok=True)
     path = CACHE / url.rsplit("/", 1)[1]
@@ -114,6 +117,15 @@ def train():
     return curve(cut(x, 0, len(x) / RATE - 0.02, 0.02), high(45))
 
 
+def purr():
+    # the recording's short: go through it twice, from two places, so it's slower to repeat
+    x, f = load(PURR), int(0.5 * RATE)
+    parts = [x[int(a * RATE):int(b * RATE)] for a, b in ((0.35, 8.4), (2.9, 8.4))]
+    t = np.linspace(0, np.pi / 2, f)[:, None]
+    joined = np.concatenate([parts[0][:-f], parts[0][-f:] * np.cos(t) + parts[1][:f] * np.sin(t), parts[1][f:]])
+    return curve(cut(joined, 0, len(joined) / RATE - 0.5, 0.5), lambda f: high(22)(f) * low(2200)(f))
+
+
 # name: how to make it, and how loud (LUFS). The weather sits lower than the rest.
 SOUNDS = {
     "rain": (rain, -31),
@@ -124,6 +136,7 @@ SOUNDS = {
     "fire": (lambda: blanket("fireplace", 0.5, 22.5, 2, ceiling=5), -30),
     "night": (lambda: blanket("summer-night", 1, 44, 3, hp=90), -31),
     "train": (train, -28),
+    "purr": (purr, -30),
 }
 
 
@@ -146,7 +159,7 @@ def main():
         over = np.abs(y) > 0.5
         y[over] = np.sign(y[over]) * (0.5 + 0.35 * np.tanh((np.abs(y[over]) - 0.5) / 0.35))
         padded = np.concatenate([y[-MARGIN:], y, y[:MARGIN]]).astype(np.float32)
-        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ac", "2", "-ar", str(RATE), "-i", "-", "-map_metadata", "-1",
+        subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "f32le", "-ac", "2", "-ar", str(RATE), "-i", "-", "-map_metadata", "-1", "-bitexact",
                         "-c:a", "libvorbis", "-q:a", "3", str(OUT / f"{name}.ogg")], input=padded.tobytes(), check=True)
         loops[name] = round(len(y) / RATE, 6)
         print(f"{name:7} {loops[name]:5.1f}s {loudness(y):6.1f} LUFS  peak {np.abs(y).max():.2f}  {(OUT / f'{name}.ogg').stat().st_size // 1024} KB")

@@ -1,5 +1,5 @@
 // The sounds that are made rather than recorded (the recordings are in sounds/):
-// plain noise and the cat. Each is synthesised once into a seamless stereo loop
+// plain noise, in three colours. Each is synthesised once into a seamless stereo loop
 // when it's switched on, and from then on it's only a buffer on repeat.
 // Pure functions: noise-worker.js runs them off the UI thread, and the tests in Node.
 
@@ -69,13 +69,6 @@ function biquad(x, b0, b1, b2, a0, a1, a2) {
   return x;
 }
 
-/** Slow drift, -1 to 1, that comes back to where it began after `n` samples. */
-function drift(n, r, waves = [1, 2, 3, 5]) {
-  const parts = waves.map((k, i) => [(TAU * k) / n, r() * TAU, 1 / (i + 1.4)]);
-  const sum = parts.reduce((s, p) => s + p[2], 0);
-  return (i) => parts.reduce((s, [w, p, a]) => s + a * Math.sin(w * i + p), 0) / sum;
-}
-
 /** Noise `n` long with its tail faded into its head, so the loop has no seam. */
 function loop(n, make) {
   const fade = RATE;
@@ -90,15 +83,6 @@ function loop(n, make) {
 /** Both ears: the same recipe twice with different dice. */
 const stereo = (make) => [make(0), make(1)];
 
-const mix = (into, x, gain = 1) => {
-  for (let i = 0; i < into.length; i++) into[i] += x[i] * gain;
-  return into;
-};
-const shape = (x, gain) => {
-  for (let i = 0; i < x.length; i++) x[i] *= gain(i);
-  return x;
-};
-
 // ------------------------------------------------------------------ sounds
 
 const secs = (s) => Math.round(s * RATE);
@@ -107,24 +91,6 @@ const SOUNDS = {
   white: () => stereo((e) => loop(secs(12), (m) => filter(white(m, rng(1 + e)), "low", 13_000))),
   pink: () => stereo((e) => loop(secs(14), (m) => pink(m, rng(21 + e)))),
   brown: () => stereo((e) => loop(secs(16), (m) => filter(brown(m, rng(31 + e)), "high", 28))),
-
-  purr() {
-    const breath = 3.2, n = secs(breath * 6);
-    return stereo((e) => {
-      const d = rng(131 + e), wander = drift(n, rng(137), [1, 3, 4]);
-      const x = loop(n, (m) => filter(filter(brown(m, d), "high", 45), "low", 480));
-      const fuzz = loop(n, (m) => filter(filter(pink(m, d), "high", 350), "low", 1800));
-      let ph = 0;
-      const pulse = new Float32Array(n);
-      for (let i = 0; i < n; i++) {
-        const t = ((i / RATE) % breath) / breath, inhale = t < 0.46;
-        const env = Math.sin(Math.PI * (inhale ? t / 0.46 : (t - 0.46) / 0.54)) ** 0.6;
-        ph += ((inhale ? 25.5 : 23) + 0.8 * wander(i)) / RATE;
-        pulse[i] = env * (inhale ? 0.8 : 1) * Math.exp(-5 * (ph % 1)) * Math.min(1, (ph % 1) * 14);
-      }
-      return mix(shape(x, (i) => 0.04 + 1.6 * pulse[i]), shape(fuzz, (i) => 0.5 * pulse[i]));
-    });
-  },
 };
 
 export const NAMES = Object.keys(SOUNDS);

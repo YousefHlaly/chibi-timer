@@ -12,6 +12,9 @@ contextBridge.exposeInMainWorld("desktop", {
   status: (text) => ipc.send("status", text),
   menu: (state) => ipc.send("menu", state),
   hide: () => ipc.send("hide"),
+  /** what the cat should know: `{ focus, music, volume }` */
+  catMood: (mood) => ipc.send("cat-mood", mood),
+  catTell: (what) => ipc.send("cat-tell", what),
   open: (url) => ipc.send("open", url),
   settings: () => ipc.invoke("settings"),
   set: (key, value) => ipc.invoke("set", key, value),

@@ -6,6 +6,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, nativeImage, net, powerMonit
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { CatWindow } from "./cat-window.js";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 /** The window in art pixels. It never resizes: drawers open inside it. */
@@ -27,17 +28,18 @@ app.setAppUserModelId("chibi.timer.widget");
 if (!app.requestSingleInstanceLock()) app.quit();
 else app.whenReady().then(start);
 
-let win, tray, saved;
+let win, tray, cat, saved;
 
 // ------------------------------------------------------------ what's saved
 
+const DEFAULTS = { size: "normal", onTop: true, cat: true };
 const file = () => path.join(app.getPath("userData"), "window.json");
 
 function load() {
   try {
-    return { size: "normal", onTop: true, ...JSON.parse(readFileSync(file(), "utf8")) };
+    return { ...DEFAULTS, ...JSON.parse(readFileSync(file(), "utf8")) };
   } catch {
-    return { size: "normal", onTop: true };
+    return { ...DEFAULTS };
   }
 }
 
@@ -60,6 +62,14 @@ let u = 2;
 
 function place(x, y) {
   win.setBounds({ x: Math.round(x), y: Math.round(y), width: Math.round(ART_W * u), height: Math.round(ART_H * u) });
+  cat?.moved();
+}
+
+/** What's drawn of the widget, on the screen: the cat can stand on it. */
+function ledge() {
+  if (gone() || !content || !win.isVisible()) return null;
+  const { x, y } = win.getBounds();
+  return { x: x + content.x, y: y + content.y, width: content.width, height: content.height };
 }
 
 /** Puts the window where it was left, nudged so everything drawn is on screen. */
@@ -88,11 +98,13 @@ function rescale() {
 function show() {
   win.showInactive();
   win.webContents.send("visible", true);
+  cat.moved();
 }
 
 function hide() {
   win.hide();
   win.webContents.send("visible", false);
+  cat.moved();
 }
 
 const command = (name) => gone() || win.webContents.send("command", name);
@@ -136,6 +148,9 @@ function start() {
   });
   win.webContents.on("will-navigate", (e) => e.preventDefault());
 
+  cat = new CatWindow({ unit, ledge, onTop: () => saved.onTop, putAway: () => letCat(false) });
+  if (saved.cat) win.webContents.once("did-finish-load", () => setTimeout(() => saved.cat && letCat(true), 1500));
+
   tray = new Tray(nativeImage.createFromPath(path.join(HERE, "tray.png")));
   tray.setToolTip("Chibi Timer");
   tray.on("click", toggleShown);
@@ -145,16 +160,27 @@ function start() {
         { label: win.isVisible() ? "Hide" : "Show", click: toggleShown },
         { label: "Start / pause", click: () => command("toggle") },
         { label: "Bring to this screen", click: bringBack },
+        catItem(),
         { type: "separator" },
         { label: "Quit", click: () => app.quit() },
       ])
     )
   );
 
-  screen.on("display-metrics-changed", rescale);
-  screen.on("display-removed", rescale);
+  for (const change of ["display-metrics-changed", "display-removed"])
+    screen.on(change, () => {
+      rescale();
+      cat.moved();
+    });
   powerMonitor.on("resume", () => command("wake"));
 }
+
+/** Out on the desktop, or away; and the widget's settings show it. */
+function letCat(out) {
+  set("cat", out);
+  command("settings");
+}
+const catItem = () => ({ label: "Sukar the cat", type: "checkbox", checked: saved.cat, click: () => letCat(!saved.cat) });
 
 let quitting = false;
 app.on("before-quit", () => (quitting = true));
@@ -221,12 +247,14 @@ hear("content", (_, rect) => {
 
 hear("status", (_, text) => tray?.setToolTip(text));
 hear("hide", hide);
+hear("cat-mood", (_, mood) => cat.mood(mood));
+hear("cat-tell", (_, what) => cat.tell(what));
 hear("open", (_, url) => openExternal(url));
 
 const startsWithWindows = () => app.getLoginItemSettings(loginItem()).openAtLogin;
 const loginItem = () => (app.isPackaged ? {} : { path: process.execPath, args: [app.getAppPath()] });
 
-const settings = () => ({ size: saved.size, onTop: saved.onTop, autostart: startsWithWindows() });
+const settings = () => ({ size: saved.size, onTop: saved.onTop, cat: saved.cat, autostart: startsWithWindows() });
 ipcMain.handle("settings", settings);
 function set(key, value) {
   if (key === "size" && SIZES[value]) {
@@ -235,6 +263,10 @@ function set(key, value) {
   } else if (key === "onTop") {
     saved.onTop = !!value;
     win.setAlwaysOnTop(saved.onTop);
+    cat.setOnTop(saved.onTop);
+  } else if (key === "cat") {
+    saved.cat = !!value;
+    cat.let(saved.cat, screen.getDisplayMatching(win.getBounds()));
   } else if (key === "autostart") {
     app.setLoginItemSettings({ openAtLogin: !!value, ...loginItem() });
   }
@@ -257,6 +289,7 @@ hear("menu", (_, { running, view, room }) => {
     }) },
     { label: "Room", submenu: pick([["cafe", "Cafe"], ["garden", "Garden"], ["night", "Night"]], room, command) },
     { label: "Change outfit", click: () => command("skin") },
+    catItem(),
     { type: "separator" },
     { label: "Sound credits", click: () => openExternal(CREDITS) },
     { label: "Hide to tray", click: hide },
