@@ -139,9 +139,12 @@ input[type="range"]::-webkit-slider-thumb { appearance: none; width: 5rem; heigh
 #tiles .on { color: var(--line); box-shadow: inset 0 0 0 1rem var(--line); }
 #tiles .loading i { animation: blink 0.4s steps(2, jump-none) infinite; }
 #mixes { display: flex; gap: 3rem; margin: 6rem 1rem; justify-content: space-between; }
-#mixes button, #noise-toggle { height: 11rem; padding: 0 3rem 1rem; white-space: nowrap; }
+#mixes button, #one-toggle, #noise-toggle { height: 11rem; padding: 0 3rem 1rem; white-space: nowrap; }
+#tiles .chosen { box-shadow: inset 0 0 0 1rem var(--line), inset 0 0 0 2rem var(--go-edge); }
 #sounds .slide { margin: 0 1rem; }
-#noise-toggle { min-width: 30rem; }
+#sounds .slide + .slide { margin-top: 5rem; }
+#sounds .slide span { width: 28rem; }
+#one-toggle, #noise-toggle { width: 30rem; }
 
 /* YouTube asks for at least 200 x 200 */
 #tv { width: max(120rem, 200px); height: max(100rem, 200px); margin: 0 50% 6rem; translate: -50% 0; background: #000; box-shadow: 0 0 0 1rem var(--line), 0 0 0 2rem var(--paper); }
@@ -173,6 +176,7 @@ input[type="range"]::-webkit-slider-thumb { appearance: none; width: 5rem; heigh
 
 #settings { padding: 0 1rem; }
 #settings .row { display: flex; align-items: center; justify-content: space-between; height: 15rem; }
+#settings input { flex: none; width: 60rem; }
 #settings .step { display: flex; align-items: center; }
 #settings .step button { width: 11rem; height: 10rem; }
 #settings .step output { width: 30rem; text-align: center; }

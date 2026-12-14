@@ -27,7 +27,7 @@ function setUnit(u) {
 setUnit(Number(new URLSearchParams(location.search).get("u")) || 2);
 
 const data = load({
-  cfg: T.DEFAULTS, timers: null, skin: "ink", room: "cafe", view: "full", sfx: true, drawer: null,
+  cfg: T.DEFAULTS, timers: null, skin: "ink", room: "cafe", view: "full", sfxVolume: 0.5, drawer: null,
   mix: {}, noiseVolume: 0.7, tracks: STATIONS, musicVolume: 0.6, stats: null, met: false,
 });
 data.cfg = { ...T.DEFAULTS, ...data.cfg };
@@ -402,18 +402,32 @@ mixer.volume = data.noiseVolume;
 mixer.mix = data.mix;
 mixer.paused = true;
 
+/** how loud a sound starts out */
+const USUAL = 0.6;
+/** the sound whose own volume the slider sets */
+let chosen = Object.keys(data.mix)[0] ?? "rain";
+
 const tiles = {};
 for (const [name, title] of Object.entries(SOUNDS)) {
   const b = (tiles[name] = document.createElement("button"));
   const label = document.createElement("span");
   label.textContent = title;
-  b.title = "Click to switch, scroll for volume";
+  b.title = "Click to choose it, again to switch it off";
   b.append(newIcon(name), label);
-  b.onclick = () => mixer.set(name, mixer.mix[name] && !mixer.paused ? 0 : (mixer.mix[name] ?? 0.6));
-  const nudge = (by) => mixer.set(name, Math.max(0, Math.min(1, Math.round(((mixer.mix[name] ?? 0) + by) * 10) / 10)));
-  b.addEventListener("wheel", (e) => nudge(e.deltaY < 0 ? 0.1 : -0.1), { passive: true });
+  b.onclick = () => {
+    const playing = mixer.mix[name] && !mixer.paused;
+    if (playing && chosen === name) return mixer.set(name, 0);
+    chosen = name;
+    if (playing) paintNoise();
+    else mixer.set(name, mixer.mix[name] ?? USUAL);
+  };
+  const nudge = (by) => {
+    chosen = name;
+    mixer.set(name, Math.max(0, Math.min(1, Math.round(((mixer.mix[name] ?? 0) + by) * 20) / 20)));
+  };
+  b.addEventListener("wheel", (e) => nudge(e.deltaY < 0 ? 0.05 : -0.05), { passive: true });
   b.onkeydown = (e) => {
-    const by = { ArrowUp: 0.1, ArrowRight: 0.1, ArrowDown: -0.1, ArrowLeft: -0.1 }[e.key];
+    const by = { ArrowUp: 0.05, ArrowRight: 0.05, ArrowDown: -0.05, ArrowLeft: -0.05 }[e.key];
     if (by) nudge(by), e.preventDefault();
   };
   $("tiles").append(b);
@@ -421,11 +435,16 @@ for (const [name, title] of Object.entries(SOUNDS)) {
 for (const [name, mix] of Object.entries(MIXES)) {
   const b = document.createElement("button");
   b.textContent = name;
-  b.onclick = () => mixer.replace(mix);
+  b.onclick = () => {
+    if (!mix[chosen]) chosen = Object.keys(mix)[0];
+    mixer.replace(mix);
+  };
   $("mixes").append(b);
 }
+$("one-toggle").onclick = () => mixer.set(chosen, mixer.mix[chosen] && !mixer.paused ? 0 : (mixer.mix[chosen] ?? USUAL));
+slider($("one-volume"), 0, (v) => mixer.set(chosen, v));
 $("noise-toggle").onclick = () => mixer.pause(!mixer.paused);
-slider("noise-volume", data.noiseVolume, (v) => (mixer.volume = data.noiseVolume = v));
+slider($("noise-volume"), data.noiseVolume, (v) => (mixer.volume = data.noiseVolume = v));
 
 function paintNoise() {
   for (const [name, b] of Object.entries(tiles)) {
@@ -434,15 +453,20 @@ function paintNoise() {
     b.classList.toggle("on", v > 0);
     b.classList.toggle("loading", mixer.loading(name));
     b.setAttribute("aria-pressed", v > 0 && !mixer.paused);
+    b.classList.toggle("chosen", name === chosen);
   }
+  const own = mixer.mix[chosen] ?? 0;
+  $("one-name").textContent = SOUNDS[chosen];
+  $("one-volume").value = Math.round(own * 100);
+  $("one-volume").setAttribute("aria-label", `${SOUNDS[chosen]} volume`);
+  $("one-toggle").textContent = own && !mixer.paused ? "Off" : "On";
   const any = Object.keys(mixer.mix).length > 0;
   $("noise-toggle").textContent = any && mixer.paused ? "Play" : "Pause";
   $("noise-toggle").disabled = !any;
   document.querySelector('[data-drawer="sounds"]').classList.toggle("lit", mixer.active);
 }
 
-function slider(id, value, fn) {
-  const el = $(id);
+function slider(el, value, fn) {
   el.value = Math.round(value * 100);
   el.oninput = () => fn(el.value / 100);
   el.onchange = keep;
@@ -475,7 +499,7 @@ const music = new Music({
 });
 music.volume = data.musicVolume;
 music.list = data.tracks;
-slider("music-volume", data.musicVolume, (v) => (music.volume = data.musicVolume = v));
+slider($("music-volume"), data.musicVolume, (v) => (music.volume = data.musicVolume = v));
 
 let listed = "";
 function paintMusic() {
@@ -605,6 +629,15 @@ function choice(options, now, fn) {
   return el;
 }
 
+/** The volume of his own noises; letting go plays one, so you can hear it. */
+function effects() {
+  const el = Object.assign(document.createElement("input"), { type: "range", min: 0, max: 100 });
+  el.setAttribute("aria-label", "Volume of clicks and the alarm");
+  slider(el, data.sfxVolume, (v) => play.setVolume((data.sfxVolume = v)));
+  el.addEventListener("change", play.go);
+  return el;
+}
+
 const ON_OFF = [[true, "On"], [false, "Off"]];
 
 async function buildSettings() {
@@ -622,10 +655,7 @@ async function buildSettings() {
       data.cfg = { ...data.cfg, auto: v };
       keep();
     })),
-    row("Little noises", choice(ON_OFF, () => data.sfx, (v) => {
-      play.sfx.on = data.sfx = v;
-      keep();
-    })),
+    row("Clicks and alarm", effects()),
     row("Stay on top", choice(ON_OFF, () => os.onTop, onDesk("onTop"))),
     row("Start with Windows", choice(ON_OFF, () => os.autostart, onDesk("autostart")))
   );
@@ -843,7 +873,10 @@ desk.onVisible((on) => {
   tick();
 });
 
-play.sfx.on = data.sfx;
+// before 1.2 this was only on or off
+if (data.sfx === false) data.sfxVolume = 0;
+delete data.sfx;
+play.setVolume(data.sfxVolume);
 chibi.skin = data.skin;
 paintNoise();
 paintMusic();

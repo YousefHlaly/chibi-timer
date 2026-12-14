@@ -17,7 +17,8 @@ publisher: choose **More info**, then **Run anyway**.
 - **Timer**: pick a preset, scroll over the numbers, or type a time (`1` `3` `0` is 1:30).
 - **Stopwatch** with laps, and a **clock**. They all keep running side by side.
 - **Background noise**: rain, storm, wind, ocean, stream, fire, crickets, train, cat purr, and
-  white, pink and brown noise. Mix any of them; scroll on a tile for its volume.
+  white, pink and brown noise. Mix any of them: click one to choose it and set its own volume,
+  and use *All* for the lot.
 - **Music**: lofi radio to start with. Paste a link to a YouTube video, live stream, playlist or
   channel, or to an audio stream, or add your own files.
 - **Three sizes of company**: the full nook, *mini* (him and the time), and *box* (just the time).

@@ -1,13 +1,24 @@
 // The widget's own little noises, synthesised like the portfolio's.
 
-let ac, rest;
-export const sfx = { on: true };
+let ac, out, rest, volume = 0.5;
+
+/** 0 is silent, a half is as written, 1 is twice as loud. */
+export function setVolume(v) {
+  volume = v;
+  if (out) out.gain.value = v * 2;
+}
+
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 
 /** notes: [midi, at (s), length (s), volume, slide-to midi?] */
 function play(type, notes) {
-  if (!sfx.on) return;
-  ac ??= new AudioContext();
+  if (!volume) return;
+  if (!ac) {
+    ac = new AudioContext();
+    out = ac.createGain();
+    out.gain.value = volume * 2;
+    out.connect(ac.destination);
+  }
   void ac.resume();
   const t0 = ac.currentTime + 0.02;
   let end = 0;
@@ -18,7 +29,7 @@ function play(type, notes) {
     if (to) o.frequency.exponentialRampToValueAtTime(hz(to), t0 + at + len);
     g.gain.setValueAtTime(vol, t0 + at);
     g.gain.exponentialRampToValueAtTime(0.0001, t0 + at + len);
-    o.connect(g).connect(ac.destination);
+    o.connect(g).connect(out);
     o.start(t0 + at);
     o.stop(t0 + at + len + 0.02);
     end = Math.max(end, at + len);
